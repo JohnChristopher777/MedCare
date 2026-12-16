@@ -1,0 +1,20 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function profile() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data; }
+    function report(requestId) { return firestore.get(/databases/(default)/documents/laboratory/$(requestId)).data; }
+    function sameHospital(hospitalId) { return signedIn() && profile().hospitalId == hospitalId; }
+
+    match /reports/{hospitalId}/{requestId}/{fileName} {
+      allow read: if signedIn() && (
+        report(requestId).patientId == request.auth.uid || profile().role == 'super_admin' ||
+        (sameHospital(hospitalId) && profile().role in ['doctor', 'lab_technician', 'admin'])
+      );
+      allow create: if sameHospital(hospitalId) && profile().role in ['lab_technician', 'admin'] &&
+        request.resource.size < 10 * 1024 * 1024 && request.resource.contentType == 'application/pdf';
+      allow update, delete: if sameHospital(hospitalId) && profile().role in ['lab_technician', 'admin'];
+    }
+  }
+}

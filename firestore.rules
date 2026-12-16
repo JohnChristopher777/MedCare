@@ -1,0 +1,127 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function roleIs(role) { return signedIn() && profile().role == role; }
+    function isSuperAdmin() { return roleIs('super_admin'); }
+    function isHospitalAdmin() { return roleIs('admin'); }
+    function sameHospital(data) {
+      return signedIn() && data.hospitalId != null && profile().hospitalId == data.hospitalId;
+    }
+    function owns(data) { return signedIn() && data.patientId == request.auth.uid; }
+
+    match /hospitals/{hospitalId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+    match /departments/{departmentId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+    match /blogs/{blogId} {
+      allow read: if true;
+      allow create: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isSuperAdmin() ||
+        (isHospitalAdmin() && sameHospital(resource.data)) || (roleIs('doctor') && sameHospital(resource.data)));
+      allow create: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.uid == request.auth.uid && request.resource.data.role == 'patient';
+      allow update: if signedIn() && request.auth.uid == userId &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.get('hospitalId', null) == resource.data.get('hospitalId', null);
+      allow update: if isHospitalAdmin() && sameHospital(resource.data) &&
+        sameHospital(request.resource.data) && request.resource.data.role != 'super_admin' &&
+        request.resource.data.uid == resource.data.uid;
+      allow update, delete: if isSuperAdmin();
+      allow delete: if isHospitalAdmin() && sameHospital(resource.data) && resource.data.role != 'super_admin';
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if owns(resource.data) || isSuperAdmin() ||
+        ((roleIs('doctor') || roleIs('receptionist') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if signedIn() && ((roleIs('patient') && request.resource.data.patientId == request.auth.uid) ||
+        ((roleIs('receptionist') || isHospitalAdmin()) && sameHospital(request.resource.data)));
+      allow update: if isSuperAdmin() ||
+        ((roleIs('doctor') || roleIs('receptionist') || isHospitalAdmin()) &&
+          sameHospital(resource.data) && sameHospital(request.resource.data) &&
+          request.resource.data.patientId == resource.data.patientId);
+      allow update: if owns(resource.data) && owns(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'time', 'updatedAt']) &&
+        request.resource.data.status in ['booked', 'cancelled'];
+      allow delete: if isSuperAdmin() || ((roleIs('receptionist') || isHospitalAdmin()) && sameHospital(resource.data));
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read: if owns(resource.data) || isSuperAdmin() ||
+        ((roleIs('doctor') || roleIs('pharmacist') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if isSuperAdmin() ||
+        (roleIs('doctor') && sameHospital(request.resource.data) && request.resource.data.doctorId == request.auth.uid) ||
+        (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() ||
+        (roleIs('pharmacist') && sameHospital(resource.data) && sameHospital(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) ||
+        (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data)) ||
+        (roleIs('doctor') && resource.data.doctorId == request.auth.uid && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+
+    match /laboratory/{requestId} {
+      allow read: if owns(resource.data) || isSuperAdmin() ||
+        ((roleIs('doctor') || roleIs('lab_technician') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if isSuperAdmin() ||
+        (roleIs('doctor') && sameHospital(request.resource.data) && request.resource.data.doctorId == request.auth.uid) ||
+        (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() ||
+        (roleIs('lab_technician') && sameHospital(resource.data) && sameHospital(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reportPath', 'reportUrl', 'completedAt'])) ||
+        (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+
+    match /inventory/{itemId} {
+      allow read: if isSuperAdmin() || ((roleIs('pharmacist') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if isSuperAdmin() || ((roleIs('pharmacist') || isHospitalAdmin()) && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() ||
+        ((roleIs('pharmacist') || isHospitalAdmin()) && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+
+    match /billing/{billId} {
+      allow read: if owns(resource.data) || isSuperAdmin() ||
+        ((roleIs('receptionist') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(request.resource.data));
+      allow update: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data) && sameHospital(request.resource.data));
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+
+    match /ai_audits/{auditId} {
+      allow read: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+      allow write: if false;
+    }
+
+    match /record_requests/{requestId} {
+      allow read: if owns(resource.data) || isSuperAdmin() ||
+        ((roleIs('receptionist') || isHospitalAdmin()) && sameHospital(resource.data));
+      allow create: if roleIs('patient') && request.resource.data.patientId == request.auth.uid;
+      allow update: if (roleIs('receptionist') || isHospitalAdmin()) &&
+        sameHospital(resource.data) && sameHospital(request.resource.data);
+      allow delete: if isSuperAdmin() || (isHospitalAdmin() && sameHospital(resource.data));
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

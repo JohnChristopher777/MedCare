@@ -1,0 +1,35 @@
+{
+  "name": "Med+",
+  "motive": "Connected Care. Smarter Healthcare.",
+  "description": "A state-of-the-art medical facility dedicated to providing world-class healthcare with compassion, leveraging cutting-edge technology to ensure the best patient outcomes.",
+  "address": {
+    "street": "123 Health Ave, Medical District",
+    "city": "Metropolis",
+    "state": "NY",
+    "zip": "10001",
+    "country": "USA",
+    "gmapsLink": "https://maps.google.com/?q=123+Health+Ave,+Medical+District,+Metropolis,+NY",
+    "gmapsEmbedLink": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3308.90125488042!2d2.1171745329910094!3d41.381082287349486!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x12a498f576297baf%3A0x44f65330fe1b04b9!2sSpotify%20Camp%20Nou!5e1!3m2!1sen!2sin!4v1784183351455!5m2!1sen!2sin"
+  },
+  "contact": {
+    "phone": "+1 (800) 555-0199",
+    "emergencyPhone": "+1 (800) 555-9111",
+    "email": "contact@medplus.example.com"
+  },
+  "publicRecords": {
+    "established": 1995,
+    "specialties": 45,
+    "doctors": 150,
+    "beds": 500,
+    "accreditations": ["JCI Accredited", "NABH Certified", "ISO 9001:2015"]
+  },
+  "socialMedia": {
+    "twitter": "https://twitter.com/medplus",
+    "facebook": "https://facebook.com/medplus",
+    "linkedin": "https://linkedin.com/company/medplus"
+  },
+  "workingHours": {
+    "emergency": "24/7",
+    "opd": "Mon - Sat: 8:00 AM - 8:00 PM"
+  }
+}
